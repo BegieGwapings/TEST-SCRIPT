@@ -1,1 +1,462 @@
-.
+--[[
+    ====================================================
+    🌟 ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 🌟
+    ᴄʟᴇᴀɴ, ᴍɪɴɪᴍᴀʟ & ᴏᴘᴛɪᴍɪᴢᴇᴅ
+    ====================================================
+]]--
+
+-- Environment & Security Check
+local function security_check()
+    -- Check if target is Mobile Legends
+    if gg.getTargetPackage() ~= "com.mobile.legends" then
+        gg.alert("❌ ᴛʜɪꜱ ꜱᴄʀɪᴘᴛ ɪꜱ ᴏɴʟʏ ꜰᴏʀ ᴍᴏʙɪʟᴇ ʟᴇɢᴇɴᴅꜱ!")
+        os.exit()
+    end
+    
+    -- Check if using the correct GameGuardian build
+    if gg.PACKAGE ~= "com.gg.nerfkapt" then
+        gg.alert("❌ ᴛʜɪꜱ ꜱᴄʀɪᴘᴛ ᴏɴʟʏ ᴡᴏʀᴋꜱ ᴡɪᴛʜ ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ!")
+        os.exit()
+    end
+end
+
+security_check()
+
+-- Anti-Logger / Environment check
+while pcall(load("os.exit()")) or not tostring(os.exit):find("gg%.exit") do
+    gg.alert("ʙʟᴏᴄᴋ ɢɢ ʟᴏɢɢᴇʀ")
+end
+
+--------------------------------------------------------------------------------
+-- ᴏɴʟɪɴᴇ ᴋᴇʏ ꜱʏꜱᴛᴇᴍ
+--------------------------------------------------------------------------------
+
+-- ᴄᴏɴꜰɪɢᴜʀᴀᴛɪᴏɴ: ᴘᴀꜱᴛᴇʙɪɴ ʀᴀᴡ ᴜʀʟ ᴄᴏɴᴛᴀɪɴɪɴɢ ᴛʜᴇ ʟɪᴄᴇɴꜱᴇ ᴋᴇʏꜱ
+local KEY_LIST_URL = "https://pastebin.com/raw/iV7sNJXn"
+
+local function trim(value)
+    return (value:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function parseExpiryDate(dateText)
+    local year, month, day = dateText:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+    year, month, day = tonumber(year), tonumber(month), tonumber(day)
+    if not year or not month or not day then
+        return nil
+    end
+
+    -- ᴛʜᴇ ᴋᴇʏ ʀᴇᴍᴀɪɴꜱ ᴠᴀʟɪᴅ ᴛʜʀᴏᴜɢʜ ᴛʜᴇ ᴇɴᴅ ᴏꜰ ɪᴛꜱ ʟɪꜱᴛᴇᴅ ᴇxᴘɪʀᴀᴛɪᴏɴ ᴅᴀᴛᴇ.
+    local expiryTime = os.time({
+        year = year,
+        month = month,
+        day = day,
+        hour = 23,
+        min = 59,
+        sec = 59
+    })
+
+    -- ʀᴇᴊᴇᴄᴛ ɪᴍᴘᴏꜱꜱɪʙʟᴇ ᴅᴀᴛᴇꜱ ꜱᴜᴄʜ ᴀꜱ 2026-02-31.
+    if os.date("%Y-%m-%d", expiryTime) ~= dateText then
+        return nil
+    end
+    return expiryTime
+end
+
+local function fetchKeyList()
+    local response = gg.makeRequest(KEY_LIST_URL)
+    if not response then
+        return nil, "ᴄᴏᴜʟᴅ ɴᴏᴛ ᴄᴏɴɴᴇᴄᴛ ᴛᴏ ᴋᴇʏ ꜱᴇʀᴠᴇʀ"
+    end
+
+    if response.code and tonumber(response.code) ~= 200 then
+        return nil, "ᴋᴇʏ ꜱᴇʀᴠᴇʀ ʀᴇᴛᴜʀɴᴇᴅ ʜᴛᴛᴘ " .. tostring(response.code)
+    end
+
+    local content = response.content or ""
+    local keys = {}
+    for line in content:gmatch("[^\r\n]+") do
+        local key, expiryText = line:match("^%s*(.-)%s*|%s*(%d%d%d%d%-%d%d%-%d%d)%s*$")
+        if key and expiryText then
+            key = trim(key)
+            local expiryTime = parseExpiryDate(expiryText)
+            if key ~= "" and expiryTime then
+                keys[key] = expiryTime
+            end
+        end
+    end
+    return keys
+end
+
+local function formatRemainingTime(expiryTime)
+    local remainingSeconds = math.max(0, expiryTime - os.time())
+    local remainingDays = math.floor(remainingSeconds / (24 * 60 * 60))
+    local remainingHours = math.floor((remainingSeconds % (24 * 60 * 60)) / (60 * 60))
+    local remainingMinutes = math.floor((remainingSeconds % (60 * 60)) / 60)
+    return string.format("%d ᴅᴀʏꜱ  ·  %d ʜᴏᴜʀꜱ  ·  %d ᴍɪɴᴜᴛᴇꜱ", remainingDays, remainingHours, remainingMinutes)
+end
+
+local function validate_key()
+    local keyList, keyListError = fetchKeyList()
+    if not keyList then
+        gg.alert(keyListError)
+        os.exit()
+    end
+
+    local Pass = gg.prompt({"ᴇɴᴛᴇʀ ʏᴏᴜʀ ʟɪᴄᴇɴꜱᴇ ᴋᴇʏ", "ꜱᴀᴠᴇ"}, {}, {"TEXT", "CHECKBOX"})
+    if not Pass then
+        os.exit()
+    end
+
+    local enteredKey = trim(tostring(Pass[1] or ""))
+    local expiryTime = keyList[enteredKey]
+    if not expiryTime then
+        gg.alert("ɴᴇʀꜰ ᴋᴀᴘᴛ ᴀᴄᴄᴇꜱꜱ ᴅᴇɴɪᴇᴅ")
+        gg.toast("ɪɴᴠᴀʟɪᴅ ᴏʀ ᴜɴʀᴇɢɪꜱᴛᴇʀᴇᴅ ᴋᴇʏ")
+        os.exit()
+    end
+
+    if os.time() > expiryTime then
+        gg.alert("ɴᴇʀꜰ ᴋᴀᴘᴛ ᴋᴇʏ ᴇxᴘɪʀᴇᴅ")
+        gg.toast("ᴋᴇʏ ᴇxᴘɪʀᴇᴅ")
+        os.exit()
+    end
+
+    gg.alert("ɴᴇʀꜰ ᴋᴀᴘᴛ ᴀᴄᴄᴇꜱꜱ ɢʀᴀɴᴛᴇᴅ\n\nᴛɪᴍᴇ ʀᴇᴍᴀɪɴɪɴɢ\n" .. formatRemainingTime(expiryTime))
+    gg.toast("ᴀᴄᴄᴇꜱꜱ ᴀʟʟᴏᴡᴇᴅ")
+end
+
+--------------------------------------------------------------------------------
+-- ᴄᴏʀᴇ ʜᴇʟᴘᴇʀ ꜰᴜɴᴄᴛɪᴏɴꜱ
+--------------------------------------------------------------------------------
+
+local HexPatches = {}
+
+local function processHex(hex)
+    if type(hex) == "string" then
+        local clean = hex:gsub("^h", "")
+        clean = clean:gsub("%s+", "")
+        return tonumber(clean, 16) or hex
+    end
+    return hex
+end
+
+function HexPatches.patch(library, offset, hex, type_flag)
+    local ranges = gg.getRangesList(library)
+    if #ranges > 0 then
+        local address = ranges[1].start + offset
+        local val = processHex(hex)
+        gg.setValues({{address = address, flags = type_flag, value = val}})
+    else
+        gg.toast("⚠️ ʟɪʙʀᴀʀʏ ɴᴏᴛ ꜰᴏᴜɴᴅ: " .. tostring(library))
+    end
+end
+
+local function NYAXinn(lib, offset, hex, type_flag)
+    HexPatches.patch(lib, offset, hex, type_flag)
+end
+
+function HexPatches.MemoryPatch(library, offset, hex, type)
+    HexPatches.patch(library, offset, hex, (type == 8) and gg.TYPE_QWORD or gg.TYPE_DWORD)
+end
+
+function HexPatches.createWithHex(library, offset, hex, type)
+    HexPatches.patch(library, offset, hex, (type == 32) and gg.TYPE_QWORD or gg.TYPE_DWORD)
+end
+
+--------------------------------------------------------------------------------
+-- ᴍᴇᴍᴏʀʏ ꜰᴇᴀᴛᴜʀᴇꜱ
+--------------------------------------------------------------------------------
+
+local function memoryBypass()
+gg.setRanges(gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_ANONYMOUS)
+gg.processResume()
+gg.clearResults()
+gg.searchNumber(":AReport_Reputation", gg.TYPE_BYTE, false, gg.SIGN_EQUAL, 0, -1, 0)
+revert = gg.getResults(99999, nil, nil, nil, nil, nil, nil, nil, nil)
+gg.editAll("0", gg.TYPE_BYTE)
+gg.processResume()
+gg.clearResults()
+gg.setRanges(gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_ANONYMOUS)
+gg.searchNumber(":Report_Battle", gg.TYPE_BYTE, false, gg.SIGN_EQUAL, 0, -1, 0)
+revert = gg.getResults(99999, nil, nil, nil, nil, nil, nil, nil, nil)
+gg.editAll("0", gg.TYPE_BYTE)
+gg.processResume()
+gg.clearResults()
+gg.setRanges(gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_ANONYMOUS)
+gg.searchNumber(":Cmd_MatchReport_PostMatch_CS", gg.TYPE_BYTE, false, gg.SIGN_EQUAL, 0, -1, 0)
+revert = gg.getResults(99999, nil, nil, nil, nil, nil, nil, nil, nil)
+gg.editAll("0", gg.TYPE_BYTE)
+gg.processResume()
+gg.clearResults()
+gg.setRanges(gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_ANONYMOUS)
+gg.searchNumber(":Send_Battle_EndMiscDataReport_CS", gg.TYPE_BYTE, false, gg.SIGN_EQUAL, 0, -1, 0)
+revert = gg.getResults(99999, nil, nil, nil, nil, nil, nil, nil, nil)
+gg.editAll("0", gg.TYPE_BYTE)
+gg.processResume()
+gg.clearResults()
+gg.setRanges(gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_ANONYMOUS)
+gg.searchNumber(":Cmd_AIAd_LogReport_CS", gg.TYPE_BYTE, false, gg.SIGN_EQUAL, 0, -1, 0)
+revert = gg.getResults(99999, nil, nil, nil, nil, nil, nil, nil, nil)
+gg.editAll("0", gg.TYPE_BYTE)
+gg.processResume()
+gg.clearResults()
+gg.setRanges(gg.REGION_C_ALLOC | gg.REGION_C_DATA | gg.REGION_ANONYMOUS)
+gg.searchNumber(":OnReport", gg.TYPE_BYTE, false, gg.SIGN_EQUAL, 0, -1, 0)
+revert = gg.getResults(99999, nil, nil, nil, nil, nil, nil, nil, nil)
+gg.editAll("0", gg.TYPE_BYTE)
+gg.clearResults()
+    gg.alert("✅ ᴍᴇᴍᴏʀʏ ʙʏᴘᴀꜱꜱ ᴀᴄᴛɪᴠᴀᴛᴇᴅ")
+end
+
+--------------------------------------------------------------------------------
+-- ᴍᴀᴘʜᴀᴄᴋ ꜰᴇᴀᴛᴜʀᴇꜱ
+--------------------------------------------------------------------------------
+
+local function maphack_icon()
+    NYAXinn("libunity.so", 0x51EC608, "h1F 20 03 D5 E0 03 13 AA", 32)
+    gg.toast("✅ ᴍᴀᴘʜᴀᴄᴋ ɪᴄᴏɴ ᴀᴄᴛɪᴠᴀᴛᴇᴅ")
+end
+
+local function maphack_no_icon()
+    gg.toast("🗺️ ᴍᴀᴘʜᴀᴄᴋ: ꜱᴇᴀʀᴄʜɪɴɢ...")
+    gg.setRanges(gg.REGION_ANONYMOUS)
+    gg.clearResults()
+    gg.searchNumber("98,784,247,822;47,244,640,279;4,510,805,388,492,275,723;:9", gg.TYPE_QWORD)
+    gg.refineNumber("98,784,247,822", gg.TYPE_QWORD)
+    local results = gg.getResults(9999)
+    if #results > 0 then
+        gg.editAll("98,784,247,823", gg.TYPE_QWORD)
+        gg.clearResults()
+        gg.toast("✅ ᴍᴀᴘʜᴀᴄᴋ ɴᴏ ɪᴄᴏɴ ᴀᴄᴛɪᴠᴀᴛᴇᴅ")
+    else gg.toast("❌ ᴍᴀᴘʜᴀᴄᴋ ꜰᴀɪʟᴇᴅ") end
+end
+
+--------------------------------------------------------------------------------
+-- ᴏᴛʜᴇʀ ꜰᴇᴀᴛᴜʀᴇꜱ
+--------------------------------------------------------------------------------
+
+local function no_grass()
+    local ok, err = pcall(function()
+        gg.setRanges(gg.REGION_C_ALLOC)
+        gg.clearResults()
+        gg.searchNumber("4533863818069016576", gg.TYPE_QWORD)
+        local count = gg.getResultsCount()
+        if count > 0 then
+            local results = gg.getResults(count)
+            local checkList = {}
+            for i, v in ipairs(results) do
+                table.insert(checkList, {address = v.address - 0xC, flags = gg.TYPE_FLOAT})
+                table.insert(checkList, {address = v.address - 0x8, flags = gg.TYPE_FLOAT})
+            end
+            local readValues = gg.getValues(checkList)
+            local editList = {}
+            for i = 1, #readValues, 2 do
+                if readValues[i].value == 1.0 and readValues[i + 1].value == 1.0 then
+                    table.insert(editList, {address = readValues[i].address, flags = gg.TYPE_FLOAT, value = 1000000})
+                    table.insert(editList, {address = readValues[i + 1].address, flags = gg.TYPE_FLOAT, value = 0.1})
+                    table.insert(editList, {address = readValues[i + 1].address + 0x4, flags = gg.TYPE_FLOAT, value = 0})
+                end
+            end
+            if #editList > 0 then
+                gg.setValues(editList)
+                gg.toast("✅ ɢʀᴀꜱꜱ ʀᴇꜱᴛᴏʀᴇᴅ")
+            else
+                gg.toast("❌ ɴᴏ ᴠᴀʟɪᴅ ɢʀᴀꜱꜱ ᴠᴀʟᴜᴇꜱ ꜰᴏᴜɴᴅ")
+            end
+        else
+            gg.toast("❌ ᴠᴀʟᴜᴇ ɴᴏᴛ ꜰᴏᴜɴᴅ")
+        end
+        gg.clearResults()
+    end)
+
+    if not ok then
+        gg.alert("❌ ᴇʀʀᴏʀ", tostring(err))
+        gg.clearResults()
+    end
+end
+
+local function applyFPS(fps)
+    gg.clearResults()
+    gg.setRanges(gg.REGION_C_DATA)
+    gg.searchNumber("52776558145536", gg.TYPE_QWORD)
+    local results = gg.getResults(100)
+    if #results > 0 then
+        local toEdit = {}
+        for i, v in ipairs(results) do table.insert(toEdit, {address = v.address + 0x08, flags = gg.TYPE_DWORD, value = fps, freeze = true}) end
+        gg.setValues(toEdit)
+        gg.addListItems(toEdit)
+        gg.toast("⚡ ꜰᴘꜱ ꜱᴇᴛ ᴛᴏ " .. fps)
+    else gg.toast("❌ ꜰᴘꜱ ᴀɴᴄʜᴏʀ ɴᴏᴛ ꜰᴏᴜɴᴅ") end
+    gg.clearResults()
+end
+
+--------------------------------------------------------------------------------
+-- ᴅʀᴏɴᴇ ᴠɪᴇᴡ ꜰᴇᴀᴛᴜʀᴇꜱ
+--------------------------------------------------------------------------------
+
+local function drone2x()
+    gg.clearResults()
+    gg.setRanges(gg.REGION_C_BSS | gg.REGION_ANONYMOUS)
+    gg.searchNumber('1089806008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089806008', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1094506008', gg.TYPE_DWORD)
+    gg.clearResults()
+    gg.searchNumber('1094506008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('-1053839852', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1048839852', gg.TYPE_DWORD)
+    gg.clearResults()
+    gg.searchNumber('1094506008;-1048839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089722122', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1094522122', gg.TYPE_DWORD)
+    gg.clearResults()
+    gg.searchNumber('-1057677640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1053577640', gg.TYPE_DWORD)
+    gg.clearResults()
+    gg.searchNumber('-1053577640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057761526', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1054071526', gg.TYPE_DWORD)
+    gg.colorToast("<font color='#22C55E'>ᴅʀᴏɴᴇ ᴠɪᴇᴡ ᴀᴄᴛɪᴠᴇ</font>")
+    gg.clearResults()
+end
+
+local function drone4x()
+    gg.clearResults()
+    gg.setRanges(gg.REGION_ANONYMOUS)
+    gg.searchNumber('1089806008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089806008', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1094506008', gg.TYPE_DWORD)
+    gg.searchNumber('1094506008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('-1053839852', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1048839852', gg.TYPE_DWORD)
+    gg.searchNumber('1094506008;-1048839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089722122', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1094522122', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1053577640', gg.TYPE_DWORD)
+    gg.searchNumber('-1053577640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057761526', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1054071526', gg.TYPE_DWORD)
+    gg.colorToast("<font color='#22C55E'>ᴅʀᴏɴᴇ ᴠɪᴇᴡ 4x ᴀᴄᴛɪᴠᴇ</font>")
+end
+
+local function drone6x()
+    gg.clearResults()
+    gg.setRanges(gg.REGION_ANONYMOUS)
+    gg.searchNumber('1089806008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089806008', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1095506008', gg.TYPE_DWORD)
+    gg.searchNumber('1094506008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('-1053839852', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1047839852', gg.TYPE_DWORD)
+    gg.searchNumber('1094506008;-1048839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089722122', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1095522122', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1052577640', gg.TYPE_DWORD)
+    gg.searchNumber('-1053577640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057761526', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1053071526', gg.TYPE_DWORD)
+    gg.colorToast("<font color='#22C55E'>ᴅʀᴏɴᴇ ᴠɪᴇᴡ 6x ᴀᴄᴛɪᴠᴇ</font>")
+end
+
+local function drone8x()
+    gg.clearResults()
+    gg.setRanges(gg.REGION_ANONYMOUS)
+    gg.searchNumber('1089806008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089806008', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1097506008', gg.TYPE_DWORD)
+    gg.searchNumber('1094506008;-1053839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('-1053839852', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1045839852', gg.TYPE_DWORD)
+    gg.searchNumber('1094506008;-1048839852;1089722122', gg.TYPE_DWORD)
+    gg.searchNumber('1089722122', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('1097522122', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057677640', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1050577640', gg.TYPE_DWORD)
+    gg.searchNumber('-1053577640;-1057761526;1110143140', gg.TYPE_DWORD)
+    gg.searchNumber('-1057761526', gg.TYPE_DWORD)
+    gg.getResults(100)
+    gg.editAll('-1051071526', gg.TYPE_DWORD)
+    gg.colorToast("<font color='#22C55E'>ᴅʀᴏɴᴇ ᴠɪᴇᴡ 8x ᴀᴄᴛɪᴠᴇ</font>")
+end
+
+--------------------------------------------------------------------------------
+-- ᴍᴇɴᴜꜱ
+--------------------------------------------------------------------------------
+
+local function MemoryMenu()
+    local menu = gg.choice({"🧠 ᴍᴇᴍᴏʀʏ ʙʏᴘᴀꜱꜱ", "⬅️ ʙᴀᴄᴋ"}, nil, "─── ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 ᴍᴇᴍᴏʀʏ ᴍᴇɴᴜ ───")
+    if menu == 1 then memoryBypass() end
+end
+
+local function MaphackMenu()
+    local menu = gg.choice({"📍 ᴍᴀᴘʜᴀᴄᴋ ɪᴄᴏɴ (ꜱᴏᴏɴ)", "🗺️ ᴍᴀᴘʜᴀᴄᴋ ɴᴏ ɪᴄᴏɴ", "⬅️ ʙᴀᴄᴋ"}, nil, "─── ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 ᴍᴀᴘʜᴀᴄᴋ ᴍᴇɴᴜ ───")
+    if menu == 1 then maphack_icon() elseif menu == 2 then maphack_no_icon() end
+end
+
+local function DroneMenu()
+    local menu = gg.choice({"🔭 ᴅʀᴏɴᴇ ᴠɪᴇᴡ 2x", "🔭 ᴅʀᴏɴᴇ ᴠɪᴇᴡ 4x", "🔭 ᴅʀᴏɴᴇ ᴠɪᴇᴡ 6x", "🔭 ᴅʀᴏɴᴇ ᴠɪᴇᴡ 8x", "⬅️ ʙᴀᴄᴋ"}, nil, "─── ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 ᴅʀᴏɴᴇ ᴍᴇɴᴜ ───")
+    if menu == 1 then drone2x() elseif menu == 2 then drone4x() elseif menu == 3 then drone6x() elseif menu == 4 then drone8x() end
+end
+
+local function FPSMenu()
+    local menu = gg.choice({"🎮 60 ꜰᴘꜱ", "🎮 90 ꜰᴘꜱ", "🎮 120 ꜰᴘꜱ", "⬅️ ʙᴀᴄᴋ"}, nil, "─── ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 ꜰᴘꜱ ꜱᴇᴛᴛɪɴɢꜱ ───")
+    if menu == 1 then applyFPS(60) elseif menu == 2 then applyFPS(90) elseif menu == 3 then applyFPS(120) end
+end
+
+local function MainMenu()
+    while true do
+        if gg.isVisible(true) then
+            gg.setVisible(false)
+            local menu = gg.choice({
+                "🧠 ᴍᴇᴍᴏʀʏ ʙʏᴘᴀꜱꜱ ᴍᴇɴᴜ", 
+                "🗺️ ᴍᴀᴘʜᴀᴄᴋ ᴍᴇɴᴜ", 
+                "🌱 ʀᴇᴍᴏᴠᴇ ɢʀᴀꜱꜱ (ꜱᴏᴏɴ)", 
+                "🔭 ᴅʀᴏɴᴇ ᴍᴇɴᴜ", 
+                "⚡ ꜰᴘꜱ ᴏᴘᴛɪᴍɪᴢᴇʀ", 
+                "❌ ᴇxɪᴛ ꜱᴄʀɪᴘᴛ"
+            }, nil, "─── 🌟 ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 🌟 ───\n      [ ᴍɪɴɪᴍᴀʟ & ᴄʟᴇᴀɴ ]")
+            
+            if menu ~= nil then
+                if menu == 1 then MemoryMenu()
+                elseif menu == 2 then MaphackMenu()
+                elseif menu == 3 then no_grass()
+                elseif menu == 4 then DroneMenu()
+                elseif menu == 5 then FPSMenu()
+                elseif menu == 6 then os.exit() end
+            end
+        end
+        gg.sleep(200)
+    end
+end
+
+--------------------------------------------------------------------------------
+-- ʀᴜɴ ꜱᴄʀɪᴘᴛ
+--------------------------------------------------------------------------------
+
+validate_key()
+gg.toast("🌟 ᴋᴀᴘᴛ ɢɢ ᴍᴏᴅ 64 ʟᴏᴀᴅᴇᴅ")
+MainMenu()
